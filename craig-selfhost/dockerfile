@@ -1,0 +1,35 @@
+# Use an official Ubuntu base image
+FROM ubuntu:22.04
+
+# Install the minimal recorder dependencies. Optional web/cook packages are
+# installed by the full non-minimal path only.
+RUN apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y \
+    ca-certificates curl git ffmpeg build-essential python-setuptools \
+    sudo locales && \
+    # Cleanup
+    apt-get -y autoremove
+
+RUN locale-gen en_US.UTF-8
+ENV LANG=en_US.UTF-8
+
+# Used for Docker-specific build logic in install.sh
+ENV container=docker
+ENV CRAIG_MINIMAL=1
+
+WORKDIR /app
+
+# Copy the repo. Secrets are supplied at runtime through Compose environment
+# variables; never bake install.config or .env into the image.
+COPY . .
+# install.sh is intentionally run after PostgreSQL and Redis are healthy.
+# The build stage cannot reach Compose services for Prisma migrations.
+RUN cp -n install.config.example install.config
+
+# Expose app port
+EXPOSE 3000
+# Expose API port
+EXPOSE 5029
+# Install/configure/start Craig, then keep the PM2-managed bot as the container
+# workload. Optional web apps remain disabled unless CRAIG_ENABLE_WEB=1.
+CMD ["sh", "-c", "/app/install.sh && exec tail -f /dev/null"]

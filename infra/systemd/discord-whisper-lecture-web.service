@@ -1,0 +1,22 @@
+[Unit]
+Description=Discord Whisper Lecture Bot Admin Web UI
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=discordbot
+Group=discordbot
+WorkingDirectory=/opt/discord-whisper-lecture-bot
+EnvironmentFile=-/opt/discord-whisper-lecture-bot/.web.env
+ExecStart=/opt/discord-whisper-lecture-bot/.venv/bin/uvicorn discord_whisper_bot.admin_web:app --host ${WEB_BIND} --port ${WEB_PORT}
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/discord-whisper-lecture-bot/var /opt/discord-whisper-lecture-bot/sessions
+
+[Install]
+WantedBy=multi-user.target

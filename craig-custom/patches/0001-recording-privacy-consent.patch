@@ -1,0 +1,134 @@
+--- a/apps/bot/src/modules/recorder/recording.ts
++++ b/apps/bot/src/modules/recorder/recording.ts
+@@ -6,7 +6,7 @@
+ import duration from 'dayjs/plugin/duration';
+ import { DexareClient } from 'dexare';
+ import Eris from 'eris';
+-import { access, writeFile } from 'fs/promises';
++import { access, mkdir, writeFile } from 'fs/promises';
+ import { customAlphabet, nanoid } from 'nanoid';
+ import fetch from 'node-fetch';
+ import path from 'path';
+@@ -15,6 +15,9 @@
+ import type { CraigBot, CraigBotConfig } from '../../bot';
+ import { onRecordingEnd, onRecordingStart } from '../../influx';
+ import { prisma } from '../../prisma';
++import { sanitizeRecordingInfo, selectRecordingFileBase } from '../../recordingPrivacyStorage';
++import { normalizeButtonVisual } from '../../recordingPanel';
++import { buildRecordingPrivacyNotice, getGuildPrivacy, PRESETS, shouldRecordUser } from '../../privacy';
+ import { getSelfMember, ParsedRewards, wait } from '../../util';
+ import type SlashModule from '../slash';
+ import type RecorderModule from '.';
+@@ -111,6 +114,7 @@
+   logs: string[] = [];
+   lastMessageError: Error | null = null;
+   rewards: ParsedRewards | null = null;
++  privacySettings = PRESETS.quick;
+
+   users: { [key: string]: RecordingUser } = {};
+   userPackets: { [key: string]: Chunk[] } = {};
+@@ -180,8 +184,9 @@
+
+   async start(parsedRewards: ParsedRewards, webapp = false) {
+     await this.sanityCheckIdClashing();
++    this.privacySettings = await getGuildPrivacy(this.channel.guild.id);
+
+-    this.recorder.logger.info(`Starting recording ${this.id} by ${this.user.username}#${this.user.discriminator} (${this.user.id})`);
++    this.recorder.logger.info(this.privacySettings.preset === 'strict' ? `Starting strict recording ${this.id}` : `Starting recording ${this.id} by ${this.user.username}#${this.user.discriminator} (${this.user.id})`);
+     this.state = RecordingState.CONNECTING;
+
+     try {
+@@ -205,13 +210,19 @@
+     this.startTime = process.hrtime();
+     this.startedAt = new Date();
+
+-    const fileBase = path.join(this.recorder.recordingPath, `${this.id}.ogg`);
++    const fileBase = selectRecordingFileBase({
++      preset: this.privacySettings.preset,
++      recordingId: this.id,
++      persistentRoot: this.recorder.recordingPath,
++      strictRoot: process.env.CRAIG_STRICT_RECORDING_ROOT || '/dev/shm/craig-strict'
++    });
++    await mkdir(path.dirname(fileBase), { recursive: true, mode: 0o700 });
+     const { tier, rewards } = parsedRewards;
+     this.rewards = { tier, rewards };
+     if (rewards.sizeLimitMult) this.sizeLimit *= rewards.sizeLimitMult;
+     await writeFile(
+       fileBase + '.info',
+-      JSON.stringify({
++      JSON.stringify(sanitizeRecordingInfo({ preset: this.privacySettings.preset, metadata: {
+         format: 1,
+         key: this.accessKey,
+         delete: this.deleteKey,
+@@ -240,8 +251,8 @@
+         startTime: this.startedAt.toISOString(),
+         expiresAfter: rewards.downloadExpiryHours,
+         features: rewards.features.reduce((acc, cur) => ({ ...acc, [cur]: true }), {} as { [key: string]: boolean })
+-      }),
+-      { encoding: 'utf8' }
++      } })),
++      { encoding: 'utf8', mode: 0o600 }
+     );
+     this.writer = new RecordingWriter(this, fileBase);
+     this.writeToLog(`Connected to channel ${this.connection?.channelID} at ${this.connection?.endpoint}`);
+@@ -765,6 +776,10 @@
+   async onData(data: Buffer, userID: string, timestamp: number) {
+     if (!this.active) return;
+     if (!userID) return;
++    // Privacy consent is checked before creating a user track or writing any
++    // packet to disk. Quick Start defaults to opt-out; Private/Strict default
++    // to opt-in. Per-user choices override the server preset immediately.
++    if (!(await shouldRecordUser(this.channel.guild.id, userID))) return;
+
+     // Check if the packet is mostly zeros (all but one byte are zero)
+     // Cloudflare voice servers (prefixed with `c-`) tend to do this for no reason at all
+@@ -932,6 +947,36 @@
+               spacing: SeparatorSpacingSize.SMALL
+             },
+             {
++              type: ComponentType.TEXT_DISPLAY,
++              content: `### Privacy
++${buildRecordingPrivacyNotice(this.privacySettings)}`
++            },
++            {
++              type: ComponentType.ACTION_ROW,
++              components: [
++                {
++                  type: ComponentType.BUTTON,
++                  style: ButtonStyle.SECONDARY,
++                  label: 'Do not record me',
++                  custom_id: `rec:${this.id}:privacy-recording-off`,
++                  disabled: this.state !== RecordingState.RECORDING && this.state !== RecordingState.RECONNECTING
++                },
++                {
++                  type: ComponentType.BUTTON,
++                  style: ButtonStyle.SECONDARY,
++                  label: 'Do not transcribe me',
++                  custom_id: `rec:${this.id}:privacy-transcription-off`,
++                  disabled: this.state !== RecordingState.RECORDING && this.state !== RecordingState.RECONNECTING
++                },
++                {
++                  type: ComponentType.BUTTON,
++                  style: ButtonStyle.SECONDARY,
++                  label: 'My privacy settings',
++                  custom_id: `rec:${this.id}:privacy-panel`
++                }
++              ]
++            },
++            {
+               type: ComponentType.ACTION_ROW,
+               components: [
+                 {
+@@ -957,7 +1002,11 @@
+                         style: ButtonStyle.SECONDARY,
+                         custom_id: `rec:${this.id}:e2ee`,
+                         disabled: this.state !== RecordingState.RECORDING && this.state !== RecordingState.RECONNECTING,
+-                        emoji: this.emojis.getPartial('e2ee')
++                        ...normalizeButtonVisual({
++                          label: 'Encryption info',
++                          emoji: this.emojis.getPartial('e2ee'),
++                          fallbackLabel: 'Encryption info'
++                        })
+                       }
+                     ]
+                   : [])

@@ -1,0 +1,103 @@
+--- a/apps/bot/src/modules/slash.ts
++++ b/apps/bot/src/modules/slash.ts
+@@ -18,6 +18,19 @@
+ import type { CraigBotConfig } from '../bot';
+ import { onCommandRun } from '../influx';
+ import { prisma } from '../prisma';
++import { runStartupTaskWithTimeout } from '../startupTask';
++import {
++  buildPrivacyPanel,
++  effectiveIdentityVisible,
++  effectiveRecordingEnabled,
++  effectiveTranscriptionEnabled,
++  getGuildPrivacy,
++  getUserPrivacy,
++  PrivacyPreset,
++  resetUserPrivacy,
++  setGuildPrivacyPreset,
++  setUserPrivacy
++} from '../privacy';
+ import { reportErrorFromCommand } from '../sentry';
+ import { blessServer, checkRecordingPermission, cutoffText, disableComponents, formatVoiceCode, paginateRecordings, unblessServer } from '../util';
+ import type RecorderModule from './recorder';
+@@ -82,6 +95,7 @@
+       if (ctx.customID.startsWith('rec:')) await this.handleRecordingInteraction(ctx);
+       else if (ctx.customID.startsWith('voicetest:')) await this.handleVoiceTestInteraction(ctx);
+       else if (ctx.customID.startsWith('user:')) await this.handleUserInteraction(ctx);
++      else if (ctx.customID.startsWith('privacy:')) await this.handlePrivacyInteraction(ctx);
+     });
+
+     if (process.env.EMOJI_SYNC_DATA) {
+@@ -89,7 +103,7 @@
+       this.logger.info('Loaded emojis from shard manager');
+     } else {
+       await this.emojis.loadFromFolder(path.join(__dirname, '../../emojis'));
+-      await this.emojis.sync();
++      this.logger.info('Loaded local emojis; remote emoji sync disabled during startup');
+     }
+     this.emojis.on('warn', (message) => this.logger.warn('[emoji] ' + message));
+     this.emojis.on('error', (error) => this.logger.error('[emoji] ' + (error.stack || error.toString())));
+@@ -119,13 +133,26 @@
+     }
+     if (recording.channel.guild.id !== ctx.guildID) return;
+     const hasPermission = checkRecordingPermission(ctx.member!, await prisma.guild.findFirst({ where: { id: ctx.guildID } }));
+-    if (!hasPermission && action !== 'e2ee' && action !== 'verificationcode')
++    const personalPrivacyAction = action.startsWith('privacy-');
++    if (!hasPermission && action !== 'e2ee' && action !== 'verificationcode' && !personalPrivacyAction)
+       return ctx.send({
+         content: 'You need the `Manage Server` permission or have an access role to manage recordings.',
+         ephemeral: true
+       });
+
+-    if (action === 'stop') {
++    if (action === 'privacy-recording-off') {
++      await setUserPrivacy(ctx.guildID!, ctx.user.id, { recordingEnabled: false, transcriptionEnabled: false });
++      (recording as any).realtimeTranscriber?.discardUser?.(ctx.user.id);
++      await ctx.send({ content: 'Your voice will no longer be recorded in this session or future sessions on this server.', ephemeral: true });
++    } else if (action === 'privacy-transcription-off') {
++      await setUserPrivacy(ctx.guildID!, ctx.user.id, { transcriptionEnabled: false });
++      (recording as any).realtimeTranscriber?.discardUser?.(ctx.user.id);
++      await ctx.send({ content: 'Your future voice fragments will not be sent for transcription on this server.', ephemeral: true });
++    } else if (action === 'privacy-panel') {
++      const canManageGuild = Boolean(ctx.member?.permissions.has('MANAGE_GUILD'));
++      const panel = await buildPrivacyPanel(ctx.guildID!, ctx.user.id, canManageGuild);
++      await ctx.send({ ...panel, ephemeral: true });
++    } else if (action === 'stop') {
+       await recording.stop(false, ctx.user.id);
+       await ctx.acknowledge();
+     } else if (action === 'note') {
+@@ -266,6 +293,34 @@
+     }
+   }
+
++
++  async handlePrivacyInteraction(ctx: ComponentContext) {
++    if (!ctx.guildID) return;
++    if (ctx.message.interaction?.user.id !== ctx.user.id)
++      return ctx.send({ content: 'Open your own `/privacy` panel to change these settings.', ephemeral: true });
++
++    const [, scope, action] = ctx.customID.split(':');
++    const canManageGuild = Boolean(ctx.member?.permissions.has('MANAGE_GUILD'));
++
++    if (scope === 'guild') {
++      if (!canManageGuild)
++        return ctx.send({ content: 'You need the `Manage Server` permission to change the server preset.', ephemeral: true });
++      await setGuildPrivacyPreset(ctx.guildID, action as PrivacyPreset);
++    } else if (scope === 'me') {
++      const [guild, user] = await Promise.all([getGuildPrivacy(ctx.guildID), getUserPrivacy(ctx.guildID, ctx.user.id)]);
++      if (action === 'recording')
++        await setUserPrivacy(ctx.guildID, ctx.user.id, { recordingEnabled: !effectiveRecordingEnabled(guild, user) });
++      else if (action === 'transcription')
++        await setUserPrivacy(ctx.guildID, ctx.user.id, { transcriptionEnabled: !effectiveTranscriptionEnabled(guild, user) });
++      else if (action === 'identity')
++        await setUserPrivacy(ctx.guildID, ctx.user.id, { identityVisible: !effectiveIdentityVisible(guild, user) });
++      else if (action === 'reset') await resetUserPrivacy(ctx.guildID, ctx.user.id);
++    }
++
++    const panel = await buildPrivacyPanel(ctx.guildID, ctx.user.id, canManageGuild);
++    await ctx.editParent({ content: panel.content });
++  }
++
+   async handleUserInteraction(ctx: ComponentContext) {
+     const [, action, ...args] = ctx.customID.split(':');
+     if (ctx.message.interaction!.user.id !== ctx.user.id)

@@ -1,0 +1,12 @@
+# Never send credentials or runtime state to the Docker daemon.
+install.config
+.env
+**/.env
+**/node_modules/
+**/dist/
+rec/
+var/
+install.log
+.installed
+.git/
+.gitignore

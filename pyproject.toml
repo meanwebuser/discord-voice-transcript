@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "discord-voice-transcript"
+version = "0.1.0"
+description = "Self-hosted Discord voice transcription with DAVE receive, per-speaker tracks, Whisper, and proxy support."
+requires-python = ">=3.10"
+dependencies = [
+    "discord.py[voice]>=2.7,<3",
+    "discord-ext-voice-recv>=0.5,<1",
+  "httpx>=0.27,<1",
+  "python-dotenv>=1.0,<2",
+  "uvicorn[standard]>=0.30,<1",
+    "fastapi>=0.115,<1",
+    "python-multipart>=0.0.9",
+    "aiohttp-socks>=0.10,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<9"]
+
+[tool.setuptools.packages.find]
+include = ["discord_whisper_bot*"]

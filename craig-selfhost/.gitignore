@@ -1,0 +1,59 @@
+# dependencies
+node_modules/
+
+# development
+.next/
+.vscode/
+.idea/
+node_modules/
+.vercel
+
+# production
+apps/*/data/*
+!apps/*/data/voicetest_*.opus
+rec/
+dist/
+build/
+
+# misc
+.DS_Store
+*.pem
+*.swp
+.installed
+
+# Cook
+cook/extnotes
+cook/oggcorrect
+cook/oggduration
+cook/oggmultiplexer
+cook/oggstender
+cook/oggtracks
+cook/wavduration
+cook/*.png
+cook/*.exe
+cook/*.macosx
+apps/download/downloads/
+
+# Database
+*.rdb
+*.db
+*.db-shm
+*.db-wal
+
+# Logs
+*.log
+node-log.txt
+nohup.out
+
+# ENV files and Config
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env
+config.json
+apps/*/config/*.js
+!apps/*/config/_default.js
+.patreon-credentials.json
+install.config
+

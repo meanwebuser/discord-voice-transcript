@@ -1,0 +1,20 @@
+[Unit]
+Description=Discord Whisper Lecture Bot xray Transparent Proxy
+Documentation=https://xtls.github.io/config/inbounds/dokodemo.html
+After=network-online.target xray.service
+Wants=network-online.target
+Requires=xray.service
+
+[Service]
+Environment=DISCORD_TUN_UID=996
+Environment=PROJECT_ROOT=/opt/discord-whisper-lecture-bot
+Type=oneshot
+RemainAfterExit=true
+User=root
+Group=root
+WorkingDirectory=${PROJECT_ROOT}
+ExecStart=${PROJECT_ROOT}/infra/network/discord-tunnel-route.sh up
+ExecStop=${PROJECT_ROOT}/infra/network/discord-tunnel-route.sh down
+
+[Install]
+WantedBy=multi-user.target

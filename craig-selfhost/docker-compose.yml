@@ -1,0 +1,73 @@
+services:
+  db:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_PASSWORD: craig
+      POSTGRES_DB: craig
+      POSTGRES_USER: craig
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U craig"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - 'db_data:/var/lib/postgresql/data'
+  redis:
+    image: redis:7-alpine
+    restart: always
+  craig:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+      - "5029:5029"
+    depends_on:
+      db:
+        condition: service_healthy
+        restart: true
+      redis:
+        condition: service_started
+    volumes:
+      - 'craig_rec:/app/rec'
+      - 'craig_transcripts:/app/var/craig-transcripts'
+      - './install.config:/app/install.config:ro'
+    environment:
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:?Set DISCORD_BOT_TOKEN}
+      DISCORD_APP_ID: ${DISCORD_APP_ID:?Set DISCORD_APP_ID}
+      DEVELOPMENT_GUILD_ID: ${DEVELOPMENT_GUILD_ID:-}
+      DATABASE_NAME: ${DATABASE_NAME:-craig}
+      POSTGRESQL_USER: ${POSTGRESQL_USER:-craig}
+      POSTGRESQL_PASSWORD: ${POSTGRESQL_PASSWORD:-craig}
+      DATABASE_URL: postgresql://${POSTGRESQL_USER:-craig}:${POSTGRESQL_PASSWORD:-craig}@db:5432/${DATABASE_NAME:-craig}?schema=public
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CRAIG_MINIMAL: ${CRAIG_MINIMAL:-1}
+      CRAIG_ENABLE_WEB: ${CRAIG_ENABLE_WEB:-0}
+      CRAIG_WEBAPP_ENABLED: ${CRAIG_WEBAPP_ENABLED:-0}
+      CRAIG_WEBAPP_URL: ${CRAIG_WEBAPP_URL:-ws://localhost:9001/shard}
+      CRAIG_WEBAPP_TOKEN: ${CRAIG_WEBAPP_TOKEN:-}
+      CRAIG_WEBAPP_CONNECT_URL: ${CRAIG_WEBAPP_CONNECT_URL:-http://localhost:5000}
+      CRAIG_DASHBOARD_URL: ${CRAIG_DASHBOARD_URL:-}
+      CRAIG_DOWNLOAD_DOMAIN: ${CRAIG_DOWNLOAD_DOMAIN:-localhost:5029}
+      DISCORD_NETWORK_MODE: ${DISCORD_NETWORK_MODE:-direct}
+      DISCORD_PROXY_URL: ${DISCORD_PROXY_URL:-}
+      HTTP_PROXY: ${HTTP_PROXY:-}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      CRAIG_TRANSCRIBE_ENABLED: ${CRAIG_TRANSCRIBE_ENABLED:-0}
+      WHISPER_BASE_URL: ${WHISPER_BASE_URL:-}
+      WHISPER_API_KEY: ${WHISPER_API_KEY:-}
+      WHISPER_MODEL: ${WHISPER_MODEL:-whisper-1}
+      WHISPER_LANGUAGE: ${WHISPER_LANGUAGE:-ru}
+      WHISPER_PROXY_URL: ${WHISPER_PROXY_URL:-}
+      CRAIG_REC_DIR: /app/rec
+      CRAIG_TRANSCRIBE_OUT_DIR: /app/var/craig-transcripts
+      CRAIG_TRANSCRIBE_CHANNEL_ID: ${CRAIG_TRANSCRIBE_CHANNEL_ID:-}
+      CRAIG_TRANSCRIBE_WEBHOOK: ${CRAIG_TRANSCRIBE_WEBHOOK:-}
+      CRAIG_TRANSCRIBE_MIN_SECONDS: ${CRAIG_TRANSCRIBE_MIN_SECONDS:-0.3}
+      CRAIG_TRANSCRIBE_REQUEST_TIMEOUT_MS: ${CRAIG_TRANSCRIBE_REQUEST_TIMEOUT_MS:-120000}
+
+volumes:
+  db_data:
+  craig_rec:
+  craig_transcripts:

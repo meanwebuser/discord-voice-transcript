@@ -1,0 +1,28 @@
+--- a/apps/bot/src/bot.ts
++++ b/apps/bot/src/bot.ts
+@@ -20,6 +20,7 @@
+ import { client as redisClient } from './redis';
+ import { close as closeSentry } from './sentry';
+ import { version } from './util';
++import { applyErisProxy, resolveDiscordProxy } from './erisProxy';
+
+ export const PRODUCTION = process.env.NODE_ENV === 'production';
+
+@@ -95,7 +96,7 @@
+ }
+
+ const dexareConfig = Object.assign({}, config.get('dexare')) as CraigBotConfig;
+-dexareConfig.erisOptions = Object.assign({}, dexareConfig.erisOptions, {
++dexareConfig.erisOptions = applyErisProxy(Object.assign({}, dexareConfig.erisOptions, {
+   gateway: Object.assign({}, dexareConfig.erisOptions?.gateway ?? {}, {
+     ...(process.env.SHARD_ID !== undefined && process.env.SHARD_COUNT !== undefined
+       ? {
+@@ -106,7 +107,7 @@
+       : {}),
+     intents: ['guilds', 'guildMessages', 'guildVoiceStates']
+   })
+-});
++}), resolveDiscordProxy());
+ export const client = new CraigBot(dexareConfig);
+
+ process.once('SIGINT', async () => {

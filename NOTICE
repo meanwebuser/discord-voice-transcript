@@ -1,0 +1,6 @@
+This repository contains an adapted self-hosted Craig bot under
+craig-selfhost/. That component retains its original copyright notices and
+license in craig-selfhost/LICENSE.
+
+The root MIT license applies to original code and documentation in this
+repository unless a subdirectory contains its own license or attribution.

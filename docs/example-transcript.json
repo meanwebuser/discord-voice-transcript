@@ -1,0 +1,58 @@
+{
+  "recording_id": "example-anonymized",
+  "wall_ts": 1783903471622,
+  "source_note": "Real Craig recording excerpt; Discord identities and unrelated lines redacted.",
+  "entries": [
+    {
+      "t": 187200,
+      "label": "Speaker A",
+      "mention": "<@REDACTED_A>",
+      "text": "В целом, жизнь, она жестянка."
+    },
+    {
+      "t": 202700,
+      "label": "Speaker B",
+      "mention": "<@REDACTED_B>",
+      "text": "Ладно, предположим, жизнь иллюстянка."
+    },
+    {
+      "t": 202700,
+      "label": "Speaker A",
+      "mention": "<@REDACTED_A>",
+      "text": "Ладно, а предположим, жизнь... Ты должен быть ему."
+    },
+    {
+      "t": 205700,
+      "label": "Speaker B",
+      "mention": "<@REDACTED_B>",
+      "text": "Спасибо."
+    },
+    {
+      "t": 208700,
+      "label": "Speaker A",
+      "mention": "<@REDACTED_A>",
+      "text": "То есть, если..."
+    },
+    {
+      "t": 213200,
+      "label": "Speaker B",
+      "mention": "<@REDACTED_B>",
+      "text": "ама консерва, например, сельдь."
+    },
+    {
+      "t": 219200,
+      "label": "Speaker B",
+      "mention": "<@REDACTED_B>",
+      "text": "Я предпочитаю быть шпротом. Шпротом? Выберитесь."
+    },
+    {
+      "t": 219200,
+      "label": "Speaker A",
+      "mention": "<@REDACTED_A>",
+      "text": "Я предпочитаю. Просто выберите."
+    }
+  ],
+  "whisper": {
+    "text": "[03:07] **Speaker A**: В целом, жизнь, она жестянка.\n[03:22] **Speaker B**: Ладно, предположим, жизнь иллюстянка.\n[03:22] **Speaker A**: Ладно, а предположим, жизнь... Ты должен быть ему.\n[03:25] **Speaker B**: Спасибо.\n[03:28] **Speaker A**: То есть, если...\n[03:33] **Speaker B**: ама консерва, например, сельдь.\n[03:39] **Speaker B**: Я предпочитаю быть шпротом. Шпротом? Выберитесь.\n[03:39] **Speaker A**: Я предпочитаю. Просто выберите."
+  }
+}

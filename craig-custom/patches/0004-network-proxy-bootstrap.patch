@@ -1,0 +1,11 @@
+--- a/apps/bot/src/index.ts
++++ b/apps/bot/src/index.ts
+@@ -1,6 +1,8 @@
+ import dotenv from 'dotenv';
++import { configureGlobalProxy } from './networkProxy';
+
+ dotenv.config();
++configureGlobalProxy({});
+
+ // eslint-disable-next-line import/first
+ import { connect } from './bot';

@@ -1,0 +1,59 @@
+--- a/apps/bot/src/modules/recorder/index.ts
++++ b/apps/bot/src/modules/recorder/index.ts
+@@ -14,6 +14,9 @@
+ import type { CraigBotConfig } from '../../bot';
+ import { onRecordingEnd } from '../../influx';
+ import { prisma } from '../../prisma';
++import { processDueRetentionJobs } from '../../persistentRetention';
++import { deleteTranscriptArtifacts } from '../../transcriptRetention';
++import { cleanupStrictRecordingRoot } from '../../strictCleanup';
+ import { checkMaintenance } from '../../redis';
+ import MetricsModule from '../metrics';
+ import type UploadModule from '../upload';
+@@ -101,6 +104,35 @@
+
+   async onReady() {
+     this.checkForErroredRecordings();
++    await this.cleanupStrictArtifacts(true);
++    await this.processRetentionQueue();
++  }
++
++
++  async cleanupStrictArtifacts(removeAll = false) {
++    try {
++      const result = await cleanupStrictRecordingRoot({
++        root: process.env.CRAIG_STRICT_RECORDING_ROOT || '/dev/shm/craig-strict',
++        removeAll,
++        maxAgeMs: 60 * 60 * 1000
++      });
++      if (result.deleted) this.logger.info(`Strict cleanup deleted=${result.deleted}`);
++    } catch (e) {
++      this.logger.error('Strict cleanup failed', e);
++    }
++  }
++
++  async processRetentionQueue() {
++    try {
++      const result = await processDueRetentionJobs({
++        deleteFiles: deleteTranscriptArtifacts,
++        deleteMessage: (channelId, messageId) => this.client.bot.deleteMessage(channelId, messageId)
++      });
++      if (result.processed || result.failed)
++        this.logger.info(`Retention worker processed=${result.processed} failed=${result.failed}`);
++    } catch (e) {
++      this.logger.error('Retention worker failed', e);
++    }
+   }
+
+   unload() {
+@@ -108,7 +140,9 @@
+     this.cron.stop();
+   }
+
+-  onCron() {
++  async onCron() {
++    await this.cleanupStrictArtifacts(false);
++    await this.processRetentionQueue();
+     const now = Date.now();
+     for (const [guildID, recording] of this.recordings.entries()) {
+       if (

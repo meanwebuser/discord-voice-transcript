@@ -1,0 +1,57 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+sessions/*
+!sessions/.gitkeep
+*.wav
+*.pcm
+*.ogg
+*.mp3
+*.bak.*
+*.egg-info/
+.web.env
+# Repo-local runtime state. Keep dirs visible, ignore generated contents.
+var/logs/*
+!var/logs/.gitkeep
+var/run/*
+!var/run/.gitkeep
+var/tmp/*
+!var/tmp/.gitkeep
+var/backups/*
+!var/backups/.gitkeep
+
+# Craig self-host (compiled, runtime state)
+craig-selfhost/node_modules/
+craig-selfhost/apps/*/node_modules/
+craig-selfhost/apps/*/dist/
+craig-selfhost/rec/
+craig-selfhost/apps/var/
+craig-selfhost/apps/*/yarn-error.log
+
+# DAVE test artifacts (keep source, drop logs)
+dave-test/discordjs/node_modules/
+dave-test/djs-cycle.log
+dave-test/dpp-cycle.log
+dave-test/jda-cycle4.log
+dave-test/dave-test.log
+dave-test/target/
+dave-test/dpp/dpp-record
+dave-test/discordjs/djs-record.log
+dave-test/discordjs/package-lock.json
+dave-test/recordings/
+
+# Transcriber runtime output
+var/craig-transcripts/
+var/dave-output/
+var/db.sqlite
+var/db.sqlite-shm
+var/db.sqlite-wal
+
+# Local agent/indexing state is never part of a release mirror.
+.codex/
+graphify-out/
+AGENTS.md
+.gitpublic/
+.github-audit/
